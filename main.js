@@ -5,7 +5,7 @@ const UpdateFeedbacks = require('./feedbacks')
 const UpdateVariables = require('./variables')
 const UpdatePresets = require('./presets')
 const { formatTime } = require('./variables')
-const { applyReadyStatus } = require('./ready')
+const { applyReadyStatus, readyVariables } = require('./ready')
 
 class SonaCueInstance extends InstanceBase {
 	constructor(internal) {
@@ -64,6 +64,12 @@ class SonaCueInstance extends InstanceBase {
 
 	async configUpdated(config) {
 		this.config = config
+		// Maybe another SonaCue now: the refresh on connecting resends every
+		// value, but only the Ready Light stations that SonaCue has — one the
+		// last SonaCue reported must not stay lit.
+		this.readyStations = {}
+		this.setVariableValues(readyVariables(this))
+		this.checkFeedbacks('readyStation')
 		this.initOsc()
 	}
 
@@ -138,6 +144,9 @@ class SonaCueInstance extends InstanceBase {
 		this.oscPort.on('ready', () => {
 			this.updateStatus(InstanceStatus.Ok)
 			this.log('info', 'OSC ready')
+			// Ask for the whole state at once (SonaCue 2.0+) rather than wait up
+			// to 10 s for SonaCue's own resend: names, cue, mode, Ready Light.
+			this.sendOsc('/sonacue/status/refresh')
 		})
 
 		this.oscPort.on('error', (err) => {

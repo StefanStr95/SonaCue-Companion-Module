@@ -97,8 +97,11 @@ function makeSelf() {
 	self.actions.ready_station.callback({ options: { station: 3, state: 'ready' } })
 	self.actions.ready_station.callback({ options: { station: 32, state: 'not_ready' } })
 	self.actions.ready_station.callback({ options: { station: 33, state: 'ready' } })
+	self.actions.ready_station.callback({ options: { station: 2.7, state: 'ready' } })
+	self.actions.ready_station.callback({ options: { station: '3abc', state: 'ready' } })
 	self.actions.ready_all.callback({ options: { state: 'ready' } })
 	self.actions.ready_all.callback({ options: { state: 'not_ready' } })
+	self.actions.ready_all.callback({ options: {} }) // unknown: nothing, never "all ready"
 	assert.deepStrictEqual(
 		self._sent.filter((m) => m.address.startsWith('/sonacue/ready/')),
 		[
@@ -205,6 +208,7 @@ const setlistTest = (async () => {
 	self.readyStations[1] = { ready: true, name: 'Lights' }
 	assert.strictEqual(self.feedbacks.readyStation.callback({ options: { station: '1' } }), true)
 	assert.strictEqual(self.feedbacks.readyStation.callback({ options: { station: 2 } }), false)
+	assert.strictEqual(self.feedbacks.readyStation.callback({ options: { station: 1.5 } }), false)
 	console.log('feedbacks.js OK —', Object.keys(self.feedbacks).length, 'feedbacks')
 }
 
@@ -309,6 +313,77 @@ const setlistTest = (async () => {
 	])
 		assert.strictEqual(applyReadyStatus(self, address, [i(1), str('x')]), null, address)
 	console.log('ready.js OK')
+}
+
+// main.js, with Companion's base and the OSC port stood in for: the refresh
+// on connecting, the Ready Light status routed through `handleOscMessage`, and
+// a new host forgetting the last SonaCue's stations.
+{
+	const EventEmitter = require('events')
+	const stub = (name, exports) => {
+		const file = require.resolve(name)
+		require.cache[file] = { id: file, filename: file, loaded: true, exports }
+	}
+	const ports = []
+	class FakePort extends EventEmitter {
+		constructor(options) {
+			super()
+			this.options = options
+			this.sent = []
+			ports.push(this)
+		}
+		open() {}
+		close() {}
+		send(message) {
+			this.sent.push(message)
+		}
+	}
+	let Instance
+	const base = require('@companion-module/base')
+	stub('@companion-module/base', {
+		...base,
+		InstanceBase: class {},
+		runEntrypoint: (cls) => {
+			Instance = cls
+		},
+	})
+	stub('osc', { UDPPort: FakePort })
+	require('./main')
+	const inst = new Instance()
+	const checked = []
+	const values = {}
+	Object.assign(inst, {
+		log() {},
+		updateStatus() {},
+		checkFeedbacks: (...ids) => checked.push(...ids),
+		setVariableValues: (v) => Object.assign(values, v),
+		setActionDefinitions() {},
+		setFeedbackDefinitions() {},
+		setVariableDefinitions() {},
+		setPresetDefinitions() {},
+	})
+	const config = { host: '127.0.0.1', port: 53000, receivePort: 53001 }
+	inst.init(config)
+	ports[0].emit('ready')
+	assert.deepStrictEqual(ports[0].sent, [{ address: '/sonacue/status/refresh', args: [] }])
+
+	const i = (value) => ({ type: 'i', value })
+	inst.handleOscMessage({ address: '/sonacue/status/ready', args: [i(1), i(2), { type: 's', value: 'yellow' }] })
+	inst.handleOscMessage({ address: '/sonacue/status/ready/3', args: [i(1), { type: 's', value: 'Video' }] })
+	assert.strictEqual(values.ready_light, 'yellow')
+	assert.strictEqual(values.ready_3, 'Yes')
+	assert.strictEqual(values.ready_3_name, 'Video')
+	assert(checked.includes('readyLightIs') && checked.includes('readyStation'))
+
+	checked.length = 0
+	inst.configUpdated({ ...config, host: '10.0.0.2' })
+	assert.deepStrictEqual(inst.readyStations, {})
+	assert.strictEqual(values.ready_3, 'No')
+	assert.strictEqual(values.ready_3_name, '')
+	assert(checked.includes('readyStation'))
+	ports[1].emit('ready')
+	assert.deepStrictEqual(ports[1].sent, [{ address: '/sonacue/status/refresh', args: [] }])
+	console.log('main.js OK')
 }
 
 setlistTest.then(

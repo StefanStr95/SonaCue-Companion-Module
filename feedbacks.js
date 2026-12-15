@@ -246,7 +246,8 @@ module.exports = function (self) {
 					required: true,
 				},
 			],
-			callback: (feedback) => !!self.readyStations?.[parseInt(feedback.options.station, 10)]?.ready,
+			// Number, not parseInt: 1.5 is no station, not station 1.
+			callback: (feedback) => !!self.readyStations?.[Number(feedback.options.station)]?.ready,
 		},
 	})
 }

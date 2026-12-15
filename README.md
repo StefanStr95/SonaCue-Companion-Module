@@ -139,6 +139,8 @@ Commands (Companion → SonaCue, sent to the Command Port):
   Settings → Show): 1 ready, 0 not ready, no argument toggles. A 0 always
   counts (no push-button release window), so a push button should toggle.
 - `/sonacue/ready/all i` — 1 every station ready, 0 none (needs its value).
+- `/sonacue/status/refresh` — send the whole feedback state back at once; the
+  module sends it on connecting (SonaCue 2.0+ also resends it every 10 s).
 
 Feedback (SonaCue → Companion, sent to the Feedback Port, only when a value
 changes):

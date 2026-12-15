@@ -193,8 +193,8 @@ module.exports = function (self) {
 				},
 			],
 			callback: async (event) => {
-				const station = parseInt(event.options.station, 10)
-				if (!(station >= 1 && station <= READY_MAX_STATIONS)) return
+				const station = Number(event.options.station)
+				if (!Number.isInteger(station) || station < 1 || station > READY_MAX_STATIONS) return
 				const address = `/sonacue/ready/${station}`
 				const state = event.options.state
 				if (state === 'ready') self.sendOsc(address, [{ type: 'i', value: 1 }])
@@ -218,7 +218,10 @@ module.exports = function (self) {
 				},
 			],
 			callback: async (event) => {
-				self.sendOsc('/sonacue/ready/all', [{ type: 'i', value: event.options.state === 'not_ready' ? 0 : 1 }])
+				// Nothing for an unknown state: "all ready" is what lets GO through.
+				const state = event.options.state
+				if (state === 'ready') self.sendOsc('/sonacue/ready/all', [{ type: 'i', value: 1 }])
+				else if (state === 'not_ready') self.sendOsc('/sonacue/ready/all', [{ type: 'i', value: 0 }])
 			},
 		},
 		set_mode: {
