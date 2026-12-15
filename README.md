@@ -9,19 +9,24 @@ over UDP — no MIDI routing or IAC bus required.
 - **Actions**: GO, Stop, Play/Pause, Next Track, Previous Track, Panic, Select
   Track by Index, GO Track by Index, Next / Previous Section, Jump to Section by
   Index, Timecode Chase (Toggle / On / Off), Click (Toggle / On / Off), Show
-  Setlist (by number or name; empty = All Cues), Set Mode (Edit/Show).
+  Setlist (by number or name; empty = All Cues), Set Mode (Edit/Show), Ready
+  Light: Station Ready (station 1–32: Toggle / Ready / Not Ready), Ready
+  Light: All Stations (All Ready / None Ready).
 - **Feedbacks**: `Playing` (button lights up while a track plays), `Current
   Track Is` (highlights the active cue's button), `Current Section Is`, `Mode
   Is` (Edit/Show), `Click On`, `Setlist Is`, `Remaining Time Below` (a
   warning before the cue ends), `Chase On`, `Chase Status Is` (locked /
   freewheel / suspended / no signal / waiting / off), `Link: Main Lost`,
-  `Link: Following`, `Playlist Cue Loaded`.
+  `Link: Following`, `Playlist Cue Loaded`, `Ready Light Is` (off / red /
+  yellow / green), `Ready Light: Station Ready` (station 1–32).
 - **Variables**: `playing`, `current_track_name`, `current_track_index`,
   `next_track_name`, `next_track_index`, `mode`, `track_count`, `section_name`,
   `section_index`, `elapsed`, `remaining` (m:ss), `elapsed_seconds`,
   `remaining_seconds`, `setlist_name`, `setlist_index`, `click`, `chase`,
   `chase_status`, `link_role`, `link_status`, `title_name`, `title_index`,
-  `title_count` (the title a playlist cue plays).
+  `title_count` (the title a playlist cue plays), `ready_count`,
+  `ready_station_count`, `ready_light` (off / red / yellow / green), and for
+  Ready Light stations 1–8 `ready_N` (Yes/No) and `ready_N_name`.
 - **Presets**: ready-made GO/Stop/Next/Previous/Panic/Mode buttons, a "Song N"
   button per known track (drag one per cue and Companion shows which is live),
   Previous/Next Section and "Section N" buttons that light up while the song is
@@ -32,11 +37,20 @@ over UDP — no MIDI routing or IAC bus required.
   is on, All Cues / Setlist 1–4 buttons lit while their setlist shows, and a
   Link button with the SonaCue Link role and status (green while linked, red
   when a backup has lost its main), and a Playlist Title display (title N/M and
-  its name, lit while a playlist cue is loaded).
+  its name, lit while a playlist cue is loaded), and a Ready Light display
+  (stations ready of all, coloured red / yellow / green like SonaCue's light)
+  with a Ready button per station 1–8 (shows its name, press to toggle, green
+  while it is ready) and All Ready / None Ready buttons.
 
 Sections, panic, chase, click, setlists, the next cue and the time need SonaCue
-2.0 or later, the Link status a SonaCue with SonaCue Link, and the playlist title a SonaCue
-with playlist cues; with SonaCue 1.5 those buttons simply stay dark.
+2.0 or later, the Link status a SonaCue with SonaCue Link, the playlist title a SonaCue
+with playlist cues, and the Ready Light SonaCue 2.2 or later; with an older SonaCue
+those buttons simply stay dark.
+
+| Module | For SonaCue       |
+| ------ | ----------------- |
+| 1.3.0  | 2.2 (Ready Light) |
+| 1.2.0  | 2.0               |
 
 ## Installing this module
 
@@ -121,6 +135,10 @@ Commands (Companion → SonaCue, sent to the Command Port):
 - `/sonacue/setlist i` / `/sonacue/setlist s` — show setlist i (1-based) or the
   one of that name (as `status/setlist` sends it, "Untitled Setlist"
   included); `/sonacue/setlist/all`, or the name "All Cues" — every cue.
+- `/sonacue/ready/<n> [i]` — Ready Light station n (1–32, its place in
+  Settings → Show): 1 ready, 0 not ready, no argument toggles. A 0 always
+  counts (no push-button release window), so a push button should toggle.
+- `/sonacue/ready/all i` — 1 every station ready, 0 none (needs its value).
 
 Feedback (SonaCue → Companion, sent to the Feedback Port, only when a value
 changes):
@@ -142,3 +160,7 @@ changes):
 - `/sonacue/status/time f f i` (elapsed, remaining seconds, to the tenth — up
   to 4× a second while a cue plays, nothing while it stands still — and 1
   while the cue will loop instead of reaching its end)
+- `/sonacue/status/ready i i s` (stations ready, stations in all, the light:
+  off, red, yellow or green; 0, 0 and off while the light is switched off)
+- `/sonacue/status/ready/<n> i s` (station n ready 0/1, its name; a station
+  that is gone is sent 0 and "" once)

@@ -5,6 +5,7 @@ const UpdateFeedbacks = require('./feedbacks')
 const UpdateVariables = require('./variables')
 const UpdatePresets = require('./presets')
 const { formatTime } = require('./variables')
+const { applyReadyStatus } = require('./ready')
 
 class SonaCueInstance extends InstanceBase {
 	constructor(internal) {
@@ -35,6 +36,12 @@ class SonaCueInstance extends InstanceBase {
 		this.elapsed = 0
 		this.remaining = 0
 		this.looping = false
+		// The Ready Light: stations ready, stations in all, the light (off, red,
+		// yellow, green) and each station by number → { ready, name }.
+		this.readyCount = 0
+		this.readyStationCount = 0
+		this.readyLight = 'off'
+		this.readyStations = {}
 	}
 
 	async init(config) {
@@ -256,8 +263,15 @@ class SonaCueInstance extends InstanceBase {
 					remaining_seconds: Math.ceil(this.remaining),
 				})
 				break
-			default:
+			default: {
+				// `/sonacue/status/ready` and `/sonacue/status/ready/<n>`.
+				const ready = applyReadyStatus(this, oscMsg.address, args)
+				if (ready) {
+					this.checkFeedbacks(...ready.feedbacks)
+					this.setVariableValues(ready.variables)
+				}
 				break
+			}
 		}
 	}
 }

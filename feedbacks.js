@@ -1,4 +1,5 @@
 const { combineRgb } = require('@companion-module/base')
+const { READY_LIGHTS, READY_MAX_STATIONS } = require('./ready')
 
 /** What SonaCue reports as chase status, in `/sonacue/status/chase i s`. */
 const CHASE_STATES = [
@@ -205,6 +206,47 @@ module.exports = function (self) {
 			callback: () =>
 				(self.linkRole === 'backup' && self.linkStatus === 'following') ||
 				(self.linkRole === 'main' && self.linkStatus === 'followed'),
+		},
+		readyLightIs: {
+			type: 'boolean',
+			name: 'Ready Light Is',
+			description:
+				"True while SonaCue's Ready Light shows the chosen colour: red until a station is ready, yellow while some are, green once every station is.",
+			defaultStyle: {
+				bgcolor: combineRgb(0, 153, 0),
+				color: combineRgb(255, 255, 255),
+			},
+			options: [
+				{
+					type: 'dropdown',
+					id: 'light',
+					label: 'Light',
+					choices: READY_LIGHTS,
+					default: 'green',
+				},
+			],
+			callback: (feedback) => self.readyLight === feedback.options.light,
+		},
+		readyStation: {
+			type: 'boolean',
+			name: 'Ready Light: Station Ready',
+			description: "True while Ready Light station N (its number in SonaCue's Settings → Show) is ready.",
+			defaultStyle: {
+				bgcolor: combineRgb(0, 153, 0),
+				color: combineRgb(255, 255, 255),
+			},
+			options: [
+				{
+					type: 'number',
+					id: 'station',
+					label: `Station # (1–${READY_MAX_STATIONS})`,
+					min: 1,
+					max: READY_MAX_STATIONS,
+					default: 1,
+					required: true,
+				},
+			],
+			callback: (feedback) => !!self.readyStations?.[parseInt(feedback.options.station, 10)]?.ready,
 		},
 	})
 }

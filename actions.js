@@ -1,3 +1,5 @@
+const { READY_MAX_STATIONS } = require('./ready')
+
 module.exports = function (self) {
 	const indexOption = (label) => ({
 		type: 'number',
@@ -162,6 +164,61 @@ module.exports = function (self) {
 				if (value === '') self.sendOsc('/sonacue/setlist/all')
 				else if (/^\d+$/.test(value)) self.sendOsc('/sonacue/setlist', [{ type: 'i', value: parseInt(value, 10) }])
 				else self.sendOsc('/sonacue/setlist', [{ type: 's', value }])
+			},
+		},
+		ready_station: {
+			name: 'Ready Light: Station Ready',
+			description:
+				"Report a Ready Light station (its number in SonaCue's Settings → Show) ready or not ready, or toggle it. Use Toggle for a push button: a Not Ready always counts.",
+			options: [
+				{
+					type: 'number',
+					id: 'station',
+					label: `Station # (1–${READY_MAX_STATIONS})`,
+					min: 1,
+					max: READY_MAX_STATIONS,
+					default: 1,
+					required: true,
+				},
+				{
+					type: 'dropdown',
+					id: 'state',
+					label: 'State',
+					choices: [
+						{ id: 'toggle', label: 'Toggle' },
+						{ id: 'ready', label: 'Ready' },
+						{ id: 'not_ready', label: 'Not Ready' },
+					],
+					default: 'toggle',
+				},
+			],
+			callback: async (event) => {
+				const station = parseInt(event.options.station, 10)
+				if (!(station >= 1 && station <= READY_MAX_STATIONS)) return
+				const address = `/sonacue/ready/${station}`
+				const state = event.options.state
+				if (state === 'ready') self.sendOsc(address, [{ type: 'i', value: 1 }])
+				else if (state === 'not_ready') self.sendOsc(address, [{ type: 'i', value: 0 }])
+				else self.sendOsc(address)
+			},
+		},
+		ready_all: {
+			name: 'Ready Light: All Stations',
+			description: 'Set every Ready Light station ready at once, or none — the operator taking over.',
+			options: [
+				{
+					type: 'dropdown',
+					id: 'state',
+					label: 'Stations',
+					choices: [
+						{ id: 'ready', label: 'All Ready' },
+						{ id: 'not_ready', label: 'None Ready' },
+					],
+					default: 'ready',
+				},
+			],
+			callback: async (event) => {
+				self.sendOsc('/sonacue/ready/all', [{ type: 'i', value: event.options.state === 'not_ready' ? 0 : 1 }])
 			},
 		},
 		set_mode: {

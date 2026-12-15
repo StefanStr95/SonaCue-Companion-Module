@@ -9,7 +9,17 @@ function formatTime(seconds, round = Math.floor) {
 	return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
 
+const { READY_VARIABLE_STATIONS, readyVariables } = require('./ready')
+
 module.exports = function (self) {
+	const readyStationDefinitions = []
+	for (let n = 1; n <= READY_VARIABLE_STATIONS; n++) {
+		readyStationDefinitions.push(
+			{ variableId: `ready_${n}`, name: `Ready Light Station ${n} Ready (Yes/No)` },
+			{ variableId: `ready_${n}_name`, name: `Ready Light Station ${n} Name ("" for no station)` },
+		)
+	}
+
 	self.setVariableDefinitions([
 		{ variableId: 'playing', name: 'Playing (Yes/No)' },
 		{ variableId: 'current_track_name', name: 'Current Track Name' },
@@ -37,6 +47,10 @@ module.exports = function (self) {
 			variableId: 'link_status',
 			name: 'SonaCue Link Status (main: waiting, followed; backup: searching, needspin, connecting, following, suspended, ready, denied, mainlost; problem, off)',
 		},
+		{ variableId: 'ready_count', name: 'Ready Light: Stations Ready' },
+		{ variableId: 'ready_station_count', name: 'Ready Light: Stations in All (0 = light off)' },
+		{ variableId: 'ready_light', name: 'Ready Light Colour (off, red, yellow, green)' },
+		...readyStationDefinitions,
 	])
 
 	self.setVariableValues({
@@ -63,6 +77,7 @@ module.exports = function (self) {
 		chase_status: self.chaseStatus,
 		link_role: self.linkRole,
 		link_status: self.linkStatus,
+		...readyVariables(self),
 	})
 }
 

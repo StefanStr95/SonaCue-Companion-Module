@@ -28,6 +28,10 @@ function makeSelf() {
 		elapsed: 0,
 		remaining: 0,
 		looping: false,
+		readyCount: 0,
+		readyStationCount: 0,
+		readyLight: 'off',
+		readyStations: {},
 		sendOsc(address, args) {
 			sent.push({ address, args })
 		},
@@ -85,6 +89,25 @@ function makeSelf() {
 	assert.deepStrictEqual(
 		click.map((m) => m.args),
 		[undefined, [{ type: 'i', value: 0 }]],
+	)
+
+	// Ready Light: toggle sends no argument, Not Ready a 0 (always counted);
+	// all needs its value; a station outside 1–32 sends nothing.
+	self.actions.ready_station.callback({ options: { station: '2', state: 'toggle' } })
+	self.actions.ready_station.callback({ options: { station: 3, state: 'ready' } })
+	self.actions.ready_station.callback({ options: { station: 32, state: 'not_ready' } })
+	self.actions.ready_station.callback({ options: { station: 33, state: 'ready' } })
+	self.actions.ready_all.callback({ options: { state: 'ready' } })
+	self.actions.ready_all.callback({ options: { state: 'not_ready' } })
+	assert.deepStrictEqual(
+		self._sent.filter((m) => m.address.startsWith('/sonacue/ready/')),
+		[
+			{ address: '/sonacue/ready/2', args: undefined },
+			{ address: '/sonacue/ready/3', args: [{ type: 'i', value: 1 }] },
+			{ address: '/sonacue/ready/32', args: [{ type: 'i', value: 0 }] },
+			{ address: '/sonacue/ready/all', args: [{ type: 'i', value: 1 }] },
+			{ address: '/sonacue/ready/all', args: [{ type: 'i', value: 0 }] },
+		],
 	)
 }
 
@@ -174,6 +197,14 @@ const setlistTest = (async () => {
 	self.looping = false
 	self.playing = false
 	assert.strictEqual(self.feedbacks.remainingBelow.callback({ options: { seconds: 30 } }), false)
+	assert.strictEqual(self.feedbacks.readyLightIs.callback({ options: { light: 'off' } }), true)
+	self.readyLight = 'yellow'
+	assert.strictEqual(self.feedbacks.readyLightIs.callback({ options: { light: 'yellow' } }), true)
+	assert.strictEqual(self.feedbacks.readyLightIs.callback({ options: { light: 'green' } }), false)
+	assert.strictEqual(self.feedbacks.readyStation.callback({ options: { station: 1 } }), false)
+	self.readyStations[1] = { ready: true, name: 'Lights' }
+	assert.strictEqual(self.feedbacks.readyStation.callback({ options: { station: '1' } }), true)
+	assert.strictEqual(self.feedbacks.readyStation.callback({ options: { station: 2 } }), false)
 	console.log('feedbacks.js OK —', Object.keys(self.feedbacks).length, 'feedbacks')
 }
 
@@ -193,6 +224,13 @@ const setlistTest = (async () => {
 	assert.strictEqual(self.variableValues.remaining, '0:00')
 	assert.strictEqual(self.variableValues.setlist_name, 'All Cues')
 	assert.strictEqual(self.variableValues.click, 'No grid')
+	assert.strictEqual(self.variableValues.ready_light, 'off')
+	assert.strictEqual(self.variableValues.ready_count, 0)
+	assert.strictEqual(self.variableValues.ready_station_count, 0)
+	assert.strictEqual(self.variableValues.ready_1, 'No')
+	assert.strictEqual(self.variableValues.ready_8_name, '')
+	assert(self.variableDefs.some((v) => v.variableId === 'ready_8_name'))
+	assert(!self.variableDefs.some((v) => v.variableId === 'ready_9'))
 	const { formatTime } = require('./variables')
 	assert.strictEqual(formatTime(75.9), '1:15')
 	assert.strictEqual(formatTime(75.1, Math.ceil), '1:16')
@@ -218,9 +256,59 @@ const setlistTest = (async () => {
 		'setlist_now',
 		'link_status',
 		'playlist_title',
+		'ready_light',
+		'ready_1',
+		'ready_8',
+		'ready_all',
+		'ready_none',
 	])
 		assert(self.presets[id], id + ' preset')
 	console.log('presets.js OK —', Object.keys(self.presets).length, 'presets')
+}
+
+// ready.js — `/sonacue/status/ready i i s` and `/sonacue/status/ready/<n> i s`
+// as main.js applies them.
+{
+	const { applyReadyStatus } = require('./ready')
+	const self = makeSelf()
+	const i = (value) => ({ type: 'i', value })
+	const str = (value) => ({ type: 's', value })
+
+	let r = applyReadyStatus(self, '/sonacue/status/ready', [i(1), i(3), str('yellow')])
+	assert.deepStrictEqual(r, {
+		feedbacks: ['readyLightIs'],
+		variables: { ready_count: 1, ready_station_count: 3, ready_light: 'yellow' },
+	})
+	assert.strictEqual(self.readyLight, 'yellow')
+	assert.strictEqual(
+		applyReadyStatus(self, '/sonacue/status/ready', [i(0), i(0), str('blue')]).variables.ready_light,
+		'off',
+	)
+
+	r = applyReadyStatus(self, '/sonacue/status/ready/2', [i(1), str('Lights')])
+	assert.deepStrictEqual(r, { feedbacks: ['readyStation'], variables: { ready_2: 'Yes', ready_2_name: 'Lights' } })
+	assert.deepStrictEqual(self.readyStations[2], { ready: true, name: 'Lights' })
+
+	// A station that is gone: "not ready", no name, sent once.
+	r = applyReadyStatus(self, '/sonacue/status/ready/2', [i(0), str('')])
+	assert.deepStrictEqual(r.variables, { ready_2: 'No', ready_2_name: '' })
+
+	// Stations past 8 have no variables but still drive the feedback.
+	r = applyReadyStatus(self, '/sonacue/status/ready/20', [i(1), str('Pyro')])
+	assert.deepStrictEqual(r, { feedbacks: ['readyStation'], variables: {} })
+	assert.strictEqual(self.readyStations[20].ready, true)
+
+	for (const address of [
+		'/sonacue/status/ready/0',
+		'/sonacue/status/ready/33',
+		'/sonacue/status/ready/02',
+		'/sonacue/status/ready/1.5',
+		'/sonacue/status/ready/all',
+		'/sonacue/status/readyx',
+		'/sonacue/status/playing',
+	])
+		assert.strictEqual(applyReadyStatus(self, address, [i(1), str('x')]), null, address)
+	console.log('ready.js OK')
 }
 
 setlistTest.then(

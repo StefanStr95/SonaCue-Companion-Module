@@ -1,4 +1,5 @@
 const { combineRgb } = require('@companion-module/base')
+const { READY_VARIABLE_STATIONS } = require('./ready')
 
 module.exports = function (self) {
 	const presets = {}
@@ -310,6 +311,95 @@ module.exports = function (self) {
 				style: { bgcolor: combineRgb(204, 0, 0), color: combineRgb(255, 255, 255) },
 			},
 		],
+	}
+
+	// The Ready Light: how many stations are ready, coloured as SonaCue shows it
+	// — red, yellow while some are ready, green once all are; dark when off.
+	presets['ready_light'] = {
+		type: 'button',
+		category: 'Ready Light',
+		name: 'Ready Light',
+		style: {
+			text: 'READY\\n$(sonacue:ready_count)/$(sonacue:ready_station_count)',
+			size: '14',
+			color: combineRgb(160, 160, 160),
+			bgcolor: combineRgb(0, 0, 0),
+		},
+		steps: [{ down: [], up: [] }],
+		feedbacks: [
+			{
+				feedbackId: 'readyLightIs',
+				options: { light: 'red' },
+				style: { bgcolor: combineRgb(153, 0, 0), color: combineRgb(255, 255, 255) },
+			},
+			{
+				feedbackId: 'readyLightIs',
+				options: { light: 'yellow' },
+				style: { bgcolor: combineRgb(170, 130, 0), color: combineRgb(255, 255, 255) },
+			},
+			{
+				feedbackId: 'readyLightIs',
+				options: { light: 'green' },
+				style: { bgcolor: combineRgb(0, 128, 0), color: combineRgb(255, 255, 255) },
+			},
+		],
+	}
+
+	// A station's own button: press to toggle it ready, lit green while it is.
+	for (let i = 1; i <= READY_VARIABLE_STATIONS; i++) {
+		presets[`ready_${i}`] = {
+			type: 'button',
+			category: 'Ready Light',
+			name: `Ready: Station ${i}`,
+			style: {
+				text: `READY\\n$(sonacue:ready_${i}_name)`,
+				size: '14',
+				color: combineRgb(255, 255, 255),
+				bgcolor: combineRgb(51, 0, 0),
+			},
+			steps: [{ down: [{ actionId: 'ready_station', options: { station: i, state: 'toggle' } }], up: [] }],
+			feedbacks: [
+				{
+					feedbackId: 'readyStation',
+					options: { station: i },
+					style: { bgcolor: combineRgb(0, 153, 0), color: combineRgb(255, 255, 255) },
+				},
+			],
+		}
+	}
+
+	presets['ready_all'] = {
+		type: 'button',
+		category: 'Ready Light',
+		name: 'All Stations Ready',
+		style: {
+			text: 'ALL\\nREADY',
+			size: '14',
+			color: combineRgb(255, 255, 255),
+			bgcolor: combineRgb(0, 51, 0),
+		},
+		steps: [{ down: [{ actionId: 'ready_all', options: { state: 'ready' } }], up: [] }],
+		feedbacks: [
+			{
+				feedbackId: 'readyLightIs',
+				options: { light: 'green' },
+				style: { bgcolor: combineRgb(0, 128, 0), color: combineRgb(255, 255, 255) },
+			},
+		],
+	}
+
+	presets['ready_none'] = {
+		type: 'button',
+		category: 'Ready Light',
+		name: 'No Station Ready',
+		style: {
+			text: 'NONE\\nREADY',
+			size: '14',
+			color: combineRgb(255, 255, 255),
+			bgcolor: combineRgb(51, 0, 0),
+		},
+		steps: [{ down: [{ actionId: 'ready_all', options: { state: 'not_ready' } }], up: [] }],
+		feedbacks: [],
 	}
 
 	presets['section_previous'] = {
