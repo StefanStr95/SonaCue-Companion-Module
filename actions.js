@@ -1,4 +1,5 @@
 const { READY_MAX_STATIONS } = require('./ready')
+const { MAX_BANKS, MAX_PADS, SHOWN_BANK, resolveBank, resolvePad } = require('./pads')
 
 module.exports = function (self) {
 	const indexOption = (label) => ({
@@ -10,6 +11,29 @@ module.exports = function (self) {
 		default: 1,
 		required: true,
 	})
+
+	const bankOption = {
+		type: 'number',
+		id: 'bank',
+		label: `Bank # (1–${MAX_BANKS}, 0 = the bank on screen)`,
+		min: SHOWN_BANK,
+		max: MAX_BANKS,
+		default: SHOWN_BANK,
+		required: true,
+	}
+	const padOption = (label, min) => ({
+		type: 'number',
+		id: 'pad',
+		label,
+		min,
+		max: MAX_PADS,
+		default: 1,
+		required: true,
+	})
+	// "The bank on screen" is known from SonaCue's feedback alone: a guess
+	// could fire the wrong sound.
+	const unknownBank = () =>
+		self.log('warn', 'No bank known yet: switch on Send Status Feedback in SonaCue → Settings → OSC')
 
 	self.setActionDefinitions({
 		go: {
@@ -222,6 +246,122 @@ module.exports = function (self) {
 				const state = event.options.state
 				if (state === 'ready') self.sendOsc('/sonacue/ready/all', [{ type: 'i', value: 1 }])
 				else if (state === 'not_ready') self.sendOsc('/sonacue/ready/all', [{ type: 'i', value: 0 }])
+			},
+		},
+		pad_press: {
+			name: 'Pads: Press a Pad',
+			description:
+				'Press a pad by its place on the grid, counted from the top left, row by row. What a press does is set in SonaCue (toggle, trigger, hold). Put Press on the button down and Let Go on its release, so a Hold pad sounds while the button is held; other pads ignore the release.',
+			options: [
+				bankOption,
+				padOption('Pad # (its place on the grid)', 1),
+				{
+					type: 'dropdown',
+					id: 'state',
+					label: 'Button',
+					choices: [
+						{ id: 'press', label: 'Press' },
+						{ id: 'release', label: 'Let Go' },
+						{ id: 'tap', label: 'Tap (press only: a Hold pad stops with the next one)' },
+					],
+					default: 'press',
+				},
+			],
+			callback: async (event) => {
+				const { state, pad } = event.options
+				// The release goes to the pad this button pressed: another bank
+				// may have come on screen while it was held.
+				const button = `${event.controlId ?? ''}#${event.options.bank}/${pad}`
+				let target = resolvePad(self, event.options)
+				if (state === 'release') {
+					// "The bank on screen" without a press of its own: there
+					// is nothing this button holds.
+					target = self.padsDown[button] ?? (Number(event.options.bank) === SHOWN_BANK ? null : target)
+					delete self.padsDown[button]
+					if (!target) return
+				} else if (state === 'press' && target) {
+					self.padsDown[button] = target
+				}
+				if (!target) {
+					if (Number(event.options.bank) === SHOWN_BANK) unknownBank()
+					return
+				}
+				const address = `/sonacue/pad/${target}`
+				if (state === 'tap') self.sendOsc(address)
+				else self.sendOsc(address, [{ type: 'i', value: state === 'release' ? 0 : 1 }])
+			},
+		},
+		pads_stop: {
+			name: 'Pads: Stop All',
+			description: 'Fades every pad over its own stop fade. The cue plays on.',
+			options: [],
+			callback: async () => {
+				self.sendOsc('/sonacue/pads/stop')
+			},
+		},
+		pad_bank: {
+			name: 'Pads: Show Bank',
+			description: 'Brings a bank on screen: its number (1-based) or its name.',
+			options: [
+				{
+					type: 'textinput',
+					id: 'bank',
+					label: 'Bank number or name',
+					default: '1',
+					useVariables: true,
+				},
+			],
+			callback: async (event, context) => {
+				const raw = event.options.bank ?? ''
+				const value = String(context?.parseVariablesInString ? await context.parseVariablesInString(raw) : raw).trim()
+				if (value === '') return
+				if (/^\d+$/.test(value)) self.sendOsc('/sonacue/pads/bank', [{ type: 'i', value: parseInt(value, 10) }])
+				else self.sendOsc('/sonacue/pads/bank', [{ type: 's', value }])
+			},
+		},
+		pad_bank_next: {
+			name: 'Pads: Next Bank',
+			options: [],
+			callback: async () => {
+				self.sendOsc('/sonacue/pads/bank/next')
+			},
+		},
+		pad_bank_previous: {
+			name: 'Pads: Previous Bank',
+			options: [],
+			callback: async () => {
+				self.sendOsc('/sonacue/pads/bank/previous')
+			},
+		},
+		pad_level: {
+			name: 'Pads: Fader',
+			description:
+				'Moves the fader over a pad, or over a whole bank. 100 is the level set in SonaCue, 0 silence — a fader only takes away.',
+			options: [
+				bankOption,
+				padOption('Pad # (0 = the whole bank)', 0),
+				{
+					type: 'textinput',
+					id: 'level',
+					label: 'Fader (0–100)',
+					default: '100',
+					useVariables: true,
+				},
+			],
+			callback: async (event, context) => {
+				const raw = event.options.level ?? ''
+				const text = String(context?.parseVariablesInString ? await context.parseVariablesInString(raw) : raw).trim()
+				const level = Number(text)
+				// An empty variable is no level: read as 0 it silenced the bank.
+				if (text === '' || !Number.isFinite(level)) return
+				const target =
+					Number(event.options.pad) === 0 ? resolveBank(self, event.options.bank) : resolvePad(self, event.options)
+				if (!target) {
+					if (Number(event.options.bank) === SHOWN_BANK) unknownBank()
+					return
+				}
+				const value = Math.min(100, Math.max(0, level)) / 100
+				self.sendOsc(`/sonacue/pad/${target}/level`, [{ type: 'f', value }])
 			},
 		},
 		set_mode: {

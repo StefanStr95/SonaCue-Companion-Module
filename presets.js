@@ -1,5 +1,6 @@
 const { combineRgb } = require('@companion-module/base')
 const { READY_VARIABLE_STATIONS } = require('./ready')
+const { PAD_VARIABLES } = require('./pads')
 
 module.exports = function (self) {
 	const presets = {}
@@ -400,6 +401,91 @@ module.exports = function (self) {
 		},
 		steps: [{ down: [{ actionId: 'ready_all', options: { state: 'not_ready' } }], up: [] }],
 		feedbacks: [],
+	}
+
+	// The bank on screen as a page of buttons: each shows its pad's name,
+	// lights while it sounds and holds a Hold pad for as long as it is down.
+	for (let i = 1; i <= PAD_VARIABLES; i++) {
+		presets[`pad_${i}`] = {
+			type: 'button',
+			category: 'Pads',
+			name: `Pad ${i} of the bank on screen`,
+			style: {
+				text: `$(sonacue:pad_${i}_name)`,
+				size: 'auto',
+				color: combineRgb(255, 255, 255),
+				bgcolor: combineRgb(40, 40, 40),
+			},
+			steps: [
+				{
+					down: [{ actionId: 'pad_press', options: { bank: 0, pad: i, state: 'press' } }],
+					up: [{ actionId: 'pad_press', options: { bank: 0, pad: i, state: 'release' } }],
+				},
+			],
+			feedbacks: [
+				{
+					feedbackId: 'padPlaying',
+					options: { bank: 0, pad: i },
+					style: { bgcolor: combineRgb(0, 153, 0), color: combineRgb(255, 255, 255) },
+				},
+			],
+		}
+	}
+
+	presets['pads_stop'] = {
+		type: 'button',
+		category: 'Pads',
+		name: 'Stop All Pads',
+		style: {
+			text: 'STOP\\nPADS',
+			size: '14',
+			color: combineRgb(255, 255, 255),
+			bgcolor: combineRgb(51, 0, 0),
+		},
+		steps: [{ down: [{ actionId: 'pads_stop', options: {} }], up: [] }],
+		feedbacks: [
+			{
+				feedbackId: 'padsPlaying',
+				options: {},
+				style: { bgcolor: combineRgb(204, 0, 0), color: combineRgb(255, 255, 255) },
+			},
+		],
+	}
+
+	for (const [id, name, text] of [
+		['pad_bank_previous', 'Previous Bank', '◀\\n$(sonacue:pad_bank_name)'],
+		['pad_bank_next', 'Next Bank', '▶\\n$(sonacue:pad_bank_name)'],
+	]) {
+		presets[id] = {
+			type: 'button',
+			category: 'Pads',
+			name,
+			style: { text, size: '14', color: combineRgb(255, 255, 255), bgcolor: combineRgb(0, 0, 0) },
+			steps: [{ down: [{ actionId: id, options: {} }], up: [] }],
+			feedbacks: [],
+		}
+	}
+
+	for (let i = 1; i <= 4; i++) {
+		presets[`pad_bank_${i}`] = {
+			type: 'button',
+			category: 'Pads',
+			name: `Bank ${i}`,
+			style: {
+				text: `BANK ${i}`,
+				size: '14',
+				color: combineRgb(255, 255, 255),
+				bgcolor: combineRgb(0, 0, 0),
+			},
+			steps: [{ down: [{ actionId: 'pad_bank', options: { bank: String(i) } }], up: [] }],
+			feedbacks: [
+				{
+					feedbackId: 'padBankIs',
+					options: { bank: i },
+					style: { bgcolor: combineRgb(0, 102, 204), color: combineRgb(255, 255, 255) },
+				},
+			],
+		}
 	}
 
 	presets['section_previous'] = {

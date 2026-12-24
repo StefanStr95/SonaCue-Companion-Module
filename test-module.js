@@ -32,6 +32,13 @@ function makeSelf() {
 		readyStationCount: 0,
 		readyLight: 'off',
 		readyStations: {},
+		padBank: 0,
+		padBankName: '',
+		pads: {},
+		padsDown: {},
+		log(level, text) {
+			this._log = [...(this._log ?? []), { level, text }]
+		},
 		sendOsc(address, args) {
 			sent.push({ address, args })
 		},
@@ -113,6 +120,95 @@ function makeSelf() {
 		],
 	)
 }
+
+// The pads: a press names its bank or takes the one on screen, and the release
+// goes to the pad the button pressed, whatever bank is up by then.
+const padsTest = (async () => {
+	const { applyPadStatus } = require('./pads')
+	const self = makeSelf()
+	require('./actions')(self)
+	require('./feedbacks')(self)
+	const press = (options, controlId = 'b1') => self.actions.pad_press.callback({ options, controlId })
+	const i = (value) => ({ type: 'i', value })
+	const status = (address, on, name) => applyPadStatus(self, address, [i(on), { type: 's', value: name }])
+
+	await press({ bank: 0, pad: 2, state: 'press' })
+	assert.deepStrictEqual(self._sent, [], 'no bank known: nothing fires')
+	assert.strictEqual(self._log[0].level, 'warn')
+	status('/sonacue/status/pads/bank', 1, 'Stings')
+	await press({ bank: 0, pad: 2, state: 'release' })
+	assert.deepStrictEqual(self._sent, [], 'a press that never went out lets nothing go')
+	status('/sonacue/status/pads/bank', 1, 'Stings')
+	await press({ bank: 0, pad: 2, state: 'press' })
+	status('/sonacue/status/pads/bank', 3, 'Act 2')
+	await press({ bank: 0, pad: 2, state: 'press' }, 'b2')
+	await press({ bank: 0, pad: 2, state: 'release' })
+	await press({ bank: 0, pad: 2, state: 'release' }, 'b2')
+	await press({ bank: '2', pad: '14', state: 'tap' })
+	for (const options of [
+		{ bank: 17, pad: 1, state: 'press' },
+		{ bank: 1, pad: 0, state: 'press' },
+		{ bank: 1, pad: 1.5, state: 'press' },
+	])
+		await press(options)
+	assert.deepStrictEqual(self._sent.splice(0), [
+		{ address: '/sonacue/pad/1/2', args: [i(1)] },
+		{ address: '/sonacue/pad/3/2', args: [i(1)] },
+		{ address: '/sonacue/pad/1/2', args: [i(0)] },
+		{ address: '/sonacue/pad/3/2', args: [i(0)] },
+		{ address: '/sonacue/pad/2/14', args: undefined },
+	])
+	assert.deepStrictEqual(self.padsDown, {})
+
+	const level = (options, context) => self.actions.pad_level.callback({ options }, context)
+	await level({ bank: 2, pad: 4, level: '50' })
+	await level({ bank: 0, pad: 0, level: '$(internal:fader)' }, { parseVariablesInString: async () => '130' })
+	await level({ bank: 2, pad: 4, level: '' })
+	await level({ bank: 2, pad: 4, level: 'loud' })
+	await self.actions.pad_bank.callback({ options: { bank: ' 2 ' } })
+	await self.actions.pad_bank.callback({ options: { bank: 'Act 2' } })
+	await self.actions.pad_bank.callback({ options: { bank: '' } })
+	self.actions.pads_stop.callback({ options: {} })
+	self.actions.pad_bank_next.callback({ options: {} })
+	self.actions.pad_bank_previous.callback({ options: {} })
+	assert.deepStrictEqual(self._sent, [
+		{ address: '/sonacue/pad/2/4/level', args: [{ type: 'f', value: 0.5 }] },
+		{ address: '/sonacue/pad/3/level', args: [{ type: 'f', value: 1 }] },
+		{ address: '/sonacue/pads/bank', args: [i(2)] },
+		{ address: '/sonacue/pads/bank', args: [{ type: 's', value: 'Act 2' }] },
+		{ address: '/sonacue/pads/stop', args: undefined },
+		{ address: '/sonacue/pads/bank/next', args: undefined },
+		{ address: '/sonacue/pads/bank/previous', args: undefined },
+	])
+
+	// What SonaCue reports: names and lamps follow the bank on screen.
+	const lit = (bank, pad) => self.feedbacks.padPlaying.callback({ options: { bank, pad } })
+	let r = status('/sonacue/status/pad/3/2', 1, 'Horn')
+	assert.deepStrictEqual(r, {
+		feedbacks: ['padPlaying', 'padsPlaying'],
+		variables: { pads_playing: 1, pad_2_name: 'Horn' },
+	})
+	assert(lit(0, 2) && lit(3, '2') && !lit(1, 2) && !lit(0, 3))
+	r = status('/sonacue/status/pad/1/2', 0, 'Rain')
+	assert.deepStrictEqual(r.variables, { pads_playing: 1 }, 'a pad of a bank that is not on screen')
+	r = status('/sonacue/status/pads/bank', 1, 'Stings')
+	assert.strictEqual(r.variables.pad_2_name, 'Rain')
+	assert.strictEqual(r.variables.pad_bank_name, 'Stings')
+	assert(!lit(0, 2) && lit(3, 2) && self.feedbacks.padsPlaying.callback())
+	assert(self.feedbacks.padBankIs.callback({ options: { bank: 1 } }))
+	r = status('/sonacue/status/pad/3/2', 0, '')
+	assert.deepStrictEqual(r.variables, { pads_playing: 0 })
+	assert.deepStrictEqual(Object.keys(self.pads), ['1/2'], 'a pad that is gone')
+	for (const address of [
+		'/sonacue/status/pad/0/1',
+		'/sonacue/status/pad/1',
+		'/sonacue/status/pad/1/02',
+		'/sonacue/status/pad/1/1/x',
+		'/sonacue/status/playing',
+	])
+		assert.strictEqual(status(address, 1, 'x'), null, address)
+	console.log('pads.js OK')
+})()
 
 // The setlist action: a number, a name, or empty for All Cues — awaited, since
 // it parses variables first.
@@ -265,6 +361,11 @@ const setlistTest = (async () => {
 		'ready_8',
 		'ready_all',
 		'ready_none',
+		'pad_1',
+		'pad_32',
+		'pads_stop',
+		'pad_bank_next',
+		'pad_bank_4',
 	])
 		assert(self.presets[id], id + ' preset')
 	console.log('presets.js OK —', Object.keys(self.presets).length, 'presets')
@@ -375,18 +476,26 @@ const setlistTest = (async () => {
 	assert.strictEqual(values.ready_3_name, 'Video')
 	assert(checked.includes('readyLightIs') && checked.includes('readyStation'))
 
+	inst.handleOscMessage({ address: '/sonacue/status/pads/bank', args: [i(2), { type: 's', value: 'Act 2' }] })
+	inst.handleOscMessage({ address: '/sonacue/status/pad/2/5', args: [i(1), { type: 's', value: 'Rain' }] })
+	assert.strictEqual(values.pad_5_name, 'Rain')
+	assert.strictEqual(values.pads_playing, 1)
+	assert(checked.includes('padPlaying') && checked.includes('padBankIs'))
+
 	checked.length = 0
 	inst.configUpdated({ ...config, host: '10.0.0.2' })
 	assert.deepStrictEqual(inst.readyStations, {})
 	assert.strictEqual(values.ready_3, 'No')
 	assert.strictEqual(values.ready_3_name, '')
+	assert.strictEqual(values.pad_5_name, '')
+	assert.deepStrictEqual([inst.pads, inst.padBank], [{}, 0])
 	assert(checked.includes('readyStation'))
 	ports[1].emit('ready')
 	assert.deepStrictEqual(ports[1].sent, [{ address: '/sonacue/status/refresh', args: [] }])
 	console.log('main.js OK')
 }
 
-setlistTest.then(
+Promise.all([setlistTest, padsTest]).then(
 	() => console.log('\nAll module smoke tests passed.'),
 	(e) => {
 		console.error(e)

@@ -1,5 +1,6 @@
 const { combineRgb } = require('@companion-module/base')
 const { READY_LIGHTS, READY_MAX_STATIONS } = require('./ready')
+const { MAX_BANKS, MAX_PADS, SHOWN_BANK, resolvePad } = require('./pads')
 
 /** What SonaCue reports as chase status, in `/sonacue/status/chase i s`. */
 const CHASE_STATES = [
@@ -248,6 +249,68 @@ module.exports = function (self) {
 			],
 			// Number, not parseInt: 1.5 is no station, not station 1.
 			callback: (feedback) => !!self.readyStations?.[Number(feedback.options.station)]?.ready,
+		},
+		padPlaying: {
+			type: 'boolean',
+			name: 'Pads: Pad Playing',
+			description: 'True while the pad sounds.',
+			defaultStyle: {
+				bgcolor: combineRgb(0, 153, 0),
+				color: combineRgb(255, 255, 255),
+			},
+			options: [
+				{
+					type: 'number',
+					id: 'bank',
+					label: `Bank # (1–${MAX_BANKS}, 0 = the bank on screen)`,
+					min: SHOWN_BANK,
+					max: MAX_BANKS,
+					default: SHOWN_BANK,
+					required: true,
+				},
+				{
+					type: 'number',
+					id: 'pad',
+					label: 'Pad # (its place on the grid)',
+					min: 1,
+					max: MAX_PADS,
+					default: 1,
+					required: true,
+				},
+			],
+			callback: (feedback) => !!self.pads[resolvePad(self, feedback.options)]?.on,
+		},
+		padsPlaying: {
+			type: 'boolean',
+			name: 'Pads: Any Pad Playing',
+			description: 'True while a pad of any bank sounds.',
+			defaultStyle: {
+				bgcolor: combineRgb(0, 153, 0),
+				color: combineRgb(255, 255, 255),
+			},
+			options: [],
+			callback: () => Object.values(self.pads).some((pad) => pad.on),
+		},
+		padBankIs: {
+			type: 'boolean',
+			name: 'Pads: Bank on Screen Is',
+			description: 'True while bank N is the one SonaCue shows.',
+			defaultStyle: {
+				bgcolor: combineRgb(0, 102, 204),
+				color: combineRgb(255, 255, 255),
+			},
+			options: [
+				{
+					type: 'number',
+					id: 'bank',
+					label: `Bank # (1–${MAX_BANKS})`,
+					min: 1,
+					max: MAX_BANKS,
+					default: 1,
+					required: true,
+				},
+			],
+			callback: (feedback) => self.padBank === Number(feedback.options.bank),
 		},
 	})
 }

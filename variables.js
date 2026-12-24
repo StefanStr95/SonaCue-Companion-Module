@@ -10,6 +10,7 @@ function formatTime(seconds, round = Math.floor) {
 }
 
 const { READY_VARIABLE_STATIONS, readyVariables } = require('./ready')
+const { PAD_VARIABLES, padVariables } = require('./pads')
 
 module.exports = function (self) {
 	const readyStationDefinitions = []
@@ -18,6 +19,11 @@ module.exports = function (self) {
 			{ variableId: `ready_${n}`, name: `Ready Light Station ${n} Ready (Yes/No)` },
 			{ variableId: `ready_${n}_name`, name: `Ready Light Station ${n} Name ("" for no station)` },
 		)
+	}
+
+	const padDefinitions = []
+	for (let n = 1; n <= PAD_VARIABLES; n++) {
+		padDefinitions.push({ variableId: `pad_${n}_name`, name: `Pad ${n} of the Bank on Screen: Name ("" for no pad)` })
 	}
 
 	self.setVariableDefinitions([
@@ -51,6 +57,10 @@ module.exports = function (self) {
 		{ variableId: 'ready_station_count', name: 'Ready Light: Stations in All (0 = light off)' },
 		{ variableId: 'ready_light', name: 'Ready Light Colour (off, red, yellow, green)' },
 		...readyStationDefinitions,
+		{ variableId: 'pad_bank_name', name: 'Pads: Name of the Bank on Screen' },
+		{ variableId: 'pad_bank', name: 'Pads: Bank on Screen (1-based, 0 = no pads)' },
+		{ variableId: 'pads_playing', name: 'Pads: How Many Are Playing' },
+		...padDefinitions,
 	])
 
 	self.setVariableValues({
@@ -78,6 +88,7 @@ module.exports = function (self) {
 		link_role: self.linkRole,
 		link_status: self.linkStatus,
 		...readyVariables(self),
+		...padVariables(self),
 	})
 }
 

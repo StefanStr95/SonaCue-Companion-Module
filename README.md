@@ -11,14 +11,17 @@ over UDP — no MIDI routing or IAC bus required.
   Index, Timecode Chase (Toggle / On / Off), Click (Toggle / On / Off), Show
   Setlist (by number or name; empty = All Cues), Set Mode (Edit/Show), Ready
   Light: Station Ready (station 1–32: Toggle / Ready / Not Ready), Ready
-  Light: All Stations (All Ready / None Ready).
+  Light: All Stations (All Ready / None Ready), Pads: Press a Pad (Press /
+  Let Go / Tap, by bank and place, or of the bank on screen), Stop All, Show
+  Bank (number or name), Next / Previous Bank, Fader (a pad or a whole bank).
 - **Feedbacks**: `Playing` (button lights up while a track plays), `Current
   Track Is` (highlights the active cue's button), `Current Section Is`, `Mode
   Is` (Edit/Show), `Click On`, `Setlist Is`, `Remaining Time Below` (a
   warning before the cue ends), `Chase On`, `Chase Status Is` (locked /
   freewheel / suspended / no signal / waiting / off), `Link: Main Lost`,
   `Link: Following`, `Playlist Cue Loaded`, `Ready Light Is` (off / red /
-  yellow / green), `Ready Light: Station Ready` (station 1–32).
+  yellow / green), `Ready Light: Station Ready` (station 1–32), `Pads: Pad
+  Playing`, `Pads: Any Pad Playing`, `Pads: Bank on Screen Is`.
 - **Variables**: `playing`, `current_track_name`, `current_track_index`,
   `next_track_name`, `next_track_index`, `mode`, `track_count`, `section_name`,
   `section_index`, `elapsed`, `remaining` (m:ss), `elapsed_seconds`,
@@ -26,7 +29,9 @@ over UDP — no MIDI routing or IAC bus required.
   `chase_status`, `link_role`, `link_status`, `title_name`, `title_index`,
   `title_count` (the title a playlist cue plays), `ready_count`,
   `ready_station_count`, `ready_light` (off / red / yellow / green), and for
-  Ready Light stations 1–8 `ready_N` (Yes/No) and `ready_N_name`.
+  Ready Light stations 1–8 `ready_N` (Yes/No) and `ready_N_name`; for the pads
+  `pad_bank`, `pad_bank_name`, `pads_playing` and `pad_1_name` … `pad_32_name`
+  (the pads of the bank on screen).
 - **Presets**: ready-made GO/Stop/Next/Previous/Panic/Mode buttons, a "Song N"
   button per known track (drag one per cue and Companion shows which is live),
   Previous/Next Section and "Section N" buttons that light up while the song is
@@ -40,15 +45,18 @@ over UDP — no MIDI routing or IAC bus required.
   its name, lit while a playlist cue is loaded), and a Ready Light display
   (stations ready of all, coloured red / yellow / green like SonaCue's light)
   with a Ready button per station 1–8 (shows its name, press to toggle, green
-  while it is ready) and All Ready / None Ready buttons.
+  while it is ready) and All Ready / None Ready buttons, and the pads: 32
+  buttons for the bank on screen (name, green while it plays, held for a Hold
+  pad), Stop All, Previous / Next Bank and Bank 1–4.
 
 Sections, panic, chase, click, setlists, the next cue and the time need SonaCue
 2.0 or later, the Link status a SonaCue with SonaCue Link, the playlist title a SonaCue
-with playlist cues, and the Ready Light SonaCue 2.2 or later; with an older SonaCue
+with playlist cues, the Ready Light SonaCue 2.2 and the pads SonaCue 2.3 or later; with an older SonaCue
 those buttons simply stay dark.
 
 | Module | For SonaCue       |
 | ------ | ----------------- |
+| 1.4.0  | 2.3 (Pads)        |
 | 1.3.0  | 2.2 (Ready Light) |
 | 1.2.0  | 2.0               |
 
@@ -139,6 +147,13 @@ Commands (Companion → SonaCue, sent to the Command Port):
   Settings → Show): 1 ready, 0 not ready, no argument toggles. A 0 always
   counts (no push-button release window), so a push button should toggle.
 - `/sonacue/ready/all i` — 1 every station ready, 0 none (needs its value).
+- `/sonacue/pad/<bank>/<pad> [i]` — a pad by its bank and its place on the grid
+  (both 1-based): 1 pressed, 0 let go (only a Hold pad hears it), no argument a
+  tap.
+- `/sonacue/pad/<bank>/<pad>/level f`, `/sonacue/pad/<bank>/level f` — the fader
+  over a pad or a bank: 1 is the level set for it, 0 silence. No feedback.
+- `/sonacue/pads/stop`, `/sonacue/pads/bank i|s`, `/sonacue/pads/bank/next`,
+  `/sonacue/pads/bank/previous`.
 - `/sonacue/status/refresh` — send the whole feedback state back at once; the
   module sends it on connecting (SonaCue 2.0+ also resends it every 10 s).
 
@@ -164,5 +179,8 @@ changes):
   while the cue will loop instead of reaching its end)
 - `/sonacue/status/ready i i s` (stations ready, stations in all, the light:
   off, red, yellow or green; 0, 0 and off while the light is switched off)
+- `/sonacue/status/pad/<bank>/<pad> i s` (1 while it sounds, its name; 0 and ""
+  once for a pad that is gone)
+- `/sonacue/status/pads/bank i s` (the bank on screen: 1-based, its name)
 - `/sonacue/status/ready/<n> i s` (station n ready 0/1, its name; a station
   that is gone is sent 0 and "" once)

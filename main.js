@@ -6,6 +6,7 @@ const UpdateVariables = require('./variables')
 const UpdatePresets = require('./presets')
 const { formatTime } = require('./variables')
 const { applyReadyStatus, readyVariables } = require('./ready')
+const { applyPadStatus, padVariables } = require('./pads')
 
 class SonaCueInstance extends InstanceBase {
 	constructor(internal) {
@@ -42,6 +43,12 @@ class SonaCueInstance extends InstanceBase {
 		this.readyStationCount = 0
 		this.readyLight = 'off'
 		this.readyStations = {}
+		// The pads: the bank on screen (0 until SonaCue says), every pad by
+		// "bank/place" → { on, name }, and which pad each held button pressed.
+		this.padBank = 0
+		this.padBankName = ''
+		this.pads = {}
+		this.padsDown = {}
 	}
 
 	async init(config) {
@@ -65,11 +72,15 @@ class SonaCueInstance extends InstanceBase {
 	async configUpdated(config) {
 		this.config = config
 		// Maybe another SonaCue now: the refresh on connecting resends every
-		// value, but only the Ready Light stations that SonaCue has — one the
-		// last SonaCue reported must not stay lit.
+		// value, but only the Ready Light stations and the pads that SonaCue
+		// has — one the last SonaCue reported must not stay lit.
 		this.readyStations = {}
-		this.setVariableValues(readyVariables(this))
-		this.checkFeedbacks('readyStation')
+		this.padBank = 0
+		this.padBankName = ''
+		this.pads = {}
+		this.padsDown = {}
+		this.setVariableValues({ ...readyVariables(this), ...padVariables(this) })
+		this.checkFeedbacks('readyStation', 'padPlaying', 'padsPlaying', 'padBankIs')
 		this.initOsc()
 	}
 
@@ -273,11 +284,11 @@ class SonaCueInstance extends InstanceBase {
 				})
 				break
 			default: {
-				// `/sonacue/status/ready` and `/sonacue/status/ready/<n>`.
-				const ready = applyReadyStatus(this, oscMsg.address, args)
-				if (ready) {
-					this.checkFeedbacks(...ready.feedbacks)
-					this.setVariableValues(ready.variables)
+				// `/sonacue/status/ready…`, `/sonacue/status/pad…`.
+				const change = applyReadyStatus(this, oscMsg.address, args) ?? applyPadStatus(this, oscMsg.address, args)
+				if (change) {
+					this.checkFeedbacks(...change.feedbacks)
+					this.setVariableValues(change.variables)
 				}
 				break
 			}
