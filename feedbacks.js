@@ -231,7 +231,7 @@ module.exports = function (self) {
 		readyStation: {
 			type: 'boolean',
 			name: 'Ready Light: Station Ready',
-			description: "True while Ready Light station N (its number in SonaCue's Settings → Show) is ready.",
+			description: "True while Ready Light station N (its number in SonaCue's Settings → Ready Light) is ready.",
 			defaultStyle: {
 				bgcolor: combineRgb(0, 153, 0),
 				color: combineRgb(255, 255, 255),

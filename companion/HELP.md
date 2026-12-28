@@ -46,8 +46,9 @@ stations 1–8 `ready_N` (Yes/No) and `ready_N_name`; for the pads `pad_bank`,
 `pad_bank_name`, `pads_playing` and `pad_1_name` … `pad_32_name` (the pads of the
 bank on screen)
 
-A Ready Light station's number is its place in SonaCue's Settings → Show. Use
-Toggle on a push button: a Not Ready always counts.
+A Ready Light station's number is its place in SonaCue's Settings → Ready Light
+(Settings → Show in SonaCue 2.2). Use Toggle on a push button: a Not Ready
+always counts.
 
 A pad's number is its place on the grid, counted from the top left, row by row.
 Bank 0 is the bank SonaCue shows, so one page of buttons plays every bank. For a

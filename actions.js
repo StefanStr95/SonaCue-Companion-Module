@@ -193,7 +193,7 @@ module.exports = function (self) {
 		ready_station: {
 			name: 'Ready Light: Station Ready',
 			description:
-				"Report a Ready Light station (its number in SonaCue's Settings → Show) ready or not ready, or toggle it. Use Toggle for a push button: a Not Ready always counts.",
+				"Report a Ready Light station (its number in SonaCue's Settings → Ready Light) ready or not ready, or toggle it. Use Toggle for a push button: a Not Ready always counts.",
 			options: [
 				{
 					type: 'number',

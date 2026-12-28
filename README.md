@@ -144,7 +144,7 @@ Commands (Companion → SonaCue, sent to the Command Port):
   one of that name (as `status/setlist` sends it, "Untitled Setlist"
   included); `/sonacue/setlist/all`, or the name "All Cues" — every cue.
 - `/sonacue/ready/<n> [i]` — Ready Light station n (1–32, its place in
-  Settings → Show): 1 ready, 0 not ready, no argument toggles. A 0 always
+  Settings → Ready Light): 1 ready, 0 not ready, no argument toggles. A 0 always
   counts (no push-button release window), so a push button should toggle.
 - `/sonacue/ready/all i` — 1 every station ready, 0 none (needs its value).
 - `/sonacue/pad/<bank>/<pad> [i]` — a pad by its bank and its place on the grid
